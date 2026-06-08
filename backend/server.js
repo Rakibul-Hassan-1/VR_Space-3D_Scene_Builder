@@ -14,15 +14,18 @@ const PORT = process.env.PORT || 5000;
 // Start server with resilient MongoDB/session fallback
 async function startServer() {
   let usingMongo = false;
+  const mongoUri =
+    process.env.MONGODB_URI || "mongodb://localhost:27017/vr-app";
 
   try {
-    await mongoose.connect(
-      process.env.MONGODB_URI || "mongodb://localhost:27017/vr-app",
-    );
+    await mongoose.connect(mongoUri);
     console.log("✅ MongoDB connected");
     usingMongo = true;
   } catch (err) {
     console.error("MongoDB connection error:", err.message || err);
+    if (process.env.MONGODB_URI) {
+      throw err;
+    }
     console.warn(
       "Proceeding without MongoDB. Sessions will use in-memory store (not for production).",
     );
@@ -30,6 +33,7 @@ async function startServer() {
 
   // Middleware
   app.use(express.json());
+  app.set("trust proxy", 1);
   app.use(
     cors({
       origin: process.env.CLIENT_URL || "http://localhost:3000",
@@ -43,6 +47,7 @@ async function startServer() {
       process.env.SESSION_SECRET || "vr-app-secret-key-change-in-production",
     resave: false,
     saveUninitialized: false,
+    proxy: true,
     cookie: {
       secure: process.env.NODE_ENV === "production",
       httpOnly: true,
@@ -53,7 +58,7 @@ async function startServer() {
 
   if (usingMongo) {
     sessionOptions.store = MongoStore.create({
-      mongoUrl: process.env.MONGODB_URI || "mongodb://localhost:27017/vr-app",
+      mongoUrl: mongoUri,
       ttl: 14 * 24 * 60 * 60, // 14 days
     });
   } else {
@@ -81,4 +86,7 @@ async function startServer() {
   });
 }
 
-startServer();
+startServer().catch((err) => {
+  console.error("Failed to start server:", err.message || err);
+  process.exit(1);
+});
