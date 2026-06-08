@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { v4 as uuidv4 } from 'uuid';
-import { useAuth } from '../hooks/useAuth';
-import { loadScene, saveScene } from '../utils/api';
-import ThreeScene from '../components/ThreeScene';
-import AddObjectModal from '../components/AddObjectModal';
-import Toast from '../components/Toast';
+import { useCallback, useEffect, useRef, useState } from "react";
+import { v4 as uuidv4 } from "uuid";
+import AddObjectModal from "../components/AddObjectModal";
+import ThreeScene from "../components/ThreeScene";
+import Toast from "../components/Toast";
+import { useAuth } from "../hooks/useAuth";
+import { loadScene, saveScene } from "../utils/api";
 
 // Random spawn position within the room floor
 function randomSpawnPosition() {
@@ -25,28 +25,37 @@ export default function ScenePage() {
   const toastTimeout = useRef(null);
 
   // ── Show a toast notification ──────────────────────────────────────────────
-  const showToast = useCallback((message, type = 'info') => {
+  const showToast = useCallback((message, type = "info") => {
     if (toastTimeout.current) clearTimeout(toastTimeout.current);
     setToast({ message, type });
   }, []);
 
   const dismissToast = useCallback(() => setToast(null), []);
 
-  // ── Load scene from backend on mount ──────────────────────────────────────
+  // ── Load scene from backend when a user is present (avoid unauthenticated calls)
   useEffect(() => {
+    if (!user) {
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
     loadScene()
       .then(({ objects: savedObjects }) => {
         if (savedObjects && savedObjects.length > 0) {
           setObjects(savedObjects);
-          showToast(`Loaded ${savedObjects.length} object(s) from last session`, 'info');
+          showToast(
+            `Loaded ${savedObjects.length} object(s) from last session`,
+            "info",
+          );
         }
       })
       .catch((err) => {
-        console.error('Failed to load scene:', err);
-        showToast('Could not load saved scene', 'error');
+        console.error("Failed to load scene:", err);
+        showToast("Could not load saved scene", "error");
       })
       .finally(() => setLoading(false));
-  }, [showToast]);
+  }, [user, showToast]);
 
   // ── Add a new object to the scene ─────────────────────────────────────────
   const handleAddObject = useCallback(
@@ -59,15 +68,15 @@ export default function ScenePage() {
         scale: { x: 1, y: 1, z: 1 },
       };
       setObjects((prev) => [...prev, newObj]);
-      showToast(`Added ${type}`, 'success');
+      showToast(`Added ${type}`, "success");
     },
-    [showToast]
+    [showToast],
   );
 
   // ── Update position after drag ─────────────────────────────────────────────
   const handleUpdatePosition = useCallback((id, position) => {
     setObjects((prev) =>
-      prev.map((obj) => (obj.id === id ? { ...obj, position } : obj))
+      prev.map((obj) => (obj.id === id ? { ...obj, position } : obj)),
     );
   }, []);
 
@@ -77,9 +86,9 @@ export default function ScenePage() {
     setSaving(true);
     try {
       const result = await saveScene(objects);
-      showToast(`Scene saved — ${result.objectCount} object(s)`, 'success');
+      showToast(`Scene saved — ${result.objectCount} object(s)`, "success");
     } catch (err) {
-      showToast(`Save failed: ${err.message}`, 'error');
+      showToast(`Save failed: ${err.message}`, "error");
     } finally {
       setSaving(false);
     }
@@ -88,12 +97,12 @@ export default function ScenePage() {
   // ── Keyboard shortcut: S = save, A = add ──────────────────────────────────
   useEffect(() => {
     const onKey = (e) => {
-      if (e.target.tagName === 'INPUT') return;
-      if (e.key === 's' || e.key === 'S') handleSave();
-      if (e.key === 'a' || e.key === 'A') setShowAddModal(true);
+      if (e.target.tagName === "INPUT") return;
+      if (e.key === "s" || e.key === "S") handleSave();
+      if (e.key === "a" || e.key === "A") setShowAddModal(true);
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, [handleSave]);
 
   if (loading) {
@@ -137,16 +146,20 @@ export default function ScenePage() {
 
             {/* Save */}
             <button
-              className={`hud-btn hud-btn-save ${saving ? 'saving' : ''}`}
+              className={`hud-btn hud-btn-save ${saving ? "saving" : ""}`}
               onClick={handleSave}
               disabled={saving}
               title="Save Scene (S)"
             >
-              {saving ? '⟳ Saving…' : '↓ Save'}
+              {saving ? "⟳ Saving…" : "↓ Save"}
             </button>
 
             {/* Logout */}
-            <button className="btn btn-logout hud-btn" onClick={logout} title="Log out">
+            <button
+              className="btn btn-logout hud-btn"
+              onClick={logout}
+              title="Log out"
+            >
               ⎋ Logout
             </button>
           </div>
@@ -170,7 +183,8 @@ export default function ScenePage() {
 
         {/* Object count */}
         <div className="object-count">
-          <span>{objects.length}</span> object{objects.length !== 1 ? 's' : ''} in scene
+          <span>{objects.length}</span> object{objects.length !== 1 ? "s" : ""}{" "}
+          in scene
         </div>
 
         {/* Toast */}
