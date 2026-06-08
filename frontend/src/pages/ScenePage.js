@@ -18,6 +18,7 @@ function randomSpawnPosition() {
 export default function ScenePage() {
   const { user, logout } = useAuth();
   const [objects, setObjects] = useState([]);
+  const objectsRef = useRef(objects);
   const [showAddModal, setShowAddModal] = useState(false);
   const [toast, setToast] = useState(null); // { message, type }
   const [saving, setSaving] = useState(false);
@@ -80,12 +81,17 @@ export default function ScenePage() {
     );
   }, []);
 
+  // keep a ref up-to-date so saves can read the latest objects synchronously
+  useEffect(() => {
+    objectsRef.current = objects;
+  }, [objects]);
+
   // ── Save scene to backend ──────────────────────────────────────────────────
   const handleSave = useCallback(async () => {
     if (saving) return;
     setSaving(true);
     try {
-      const result = await saveScene(objects);
+      const result = await saveScene(objectsRef.current);
       showToast(`Scene saved — ${result.objectCount} object(s)`, "success");
     } catch (err) {
       showToast(`Save failed: ${err.message}`, "error");
